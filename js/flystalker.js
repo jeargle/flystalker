@@ -17,123 +17,117 @@ switchingDir = false;
 
 jMain = {
     /**
+     * Phaser scene that owns the game objects. Set in preload.
+     */
+    scene: null,
+    /**
      *
      */
     preload: function() {
+        jMain.scene = this;
 
-        game.load.image('sky', 'assets/sky.png');
-        game.load.image('ground', 'assets/platform.png');
-        game.load.image('block', 'assets/landblock.png');
-        game.load.image('star', 'assets/star.png');
-        game.load.spritesheet('dude', 'assets/smalldude.png', 32, 42);
-        
+        this.load.image('sky', 'assets/sky.png');
+        this.load.image('ground', 'assets/platform.png');
+        this.load.image('block', 'assets/landblock.png');
+        this.load.image('star', 'assets/star.png');
+        this.load.spritesheet('dude', 'assets/smalldude.png', { frameWidth: 32, frameHeight: 42 });
+
     },
     /**
      *
      */
     create: function() {
-        var ground, ledge, i, star;
+        var ground, ledge, i, star, worldHeight;
 
-        //  We're going to be using physics, so enable the Arcade Physics system
-        game.physics.startSystem(Phaser.Physics.ARCADE);
+        worldHeight = this.scale.height;
 
         //  A simple background for our game
-        game.add.sprite(0, 0, 'sky');
+        this.add.image(0, 0, 'sky').setOrigin(0, 0);
 
-        //  The platforms group contains the ground and the 2 ledges we can jump on
-        platforms = game.add.group();
-
-        //  We will enable physics for any object that is created in this group
-        platforms.enableBody = true;
+        //  The platforms group contains the ground and the ledges we can jump on.
+        //  Static bodies never move, which matches the old immovable bodies.
+        platforms = this.physics.add.staticGroup();
 
         // Here we create the ground.
-        ground = platforms.create(0, game.world.height - 64, 'ground');
-
         //  Scale it to fit the width of the game (the original sprite is 400x32 in size)
-        ground.scale.setTo(2, 2);
+        jMain.addPlatform(0, worldHeight - 64, 'ground', 2, 2);
 
-        //  This stops it from falling away when you jump on it
-        ground.body.immovable = true;
+        jMain.addPlatform(0, 0, 'ground', 2, 1);
 
-        ground = platforms.create(0, 0, 'ground');
-        ground.scale.setTo(2, 1);
-        ground.body.immovable = true;
+        //  Now let's create some ledges
+        jMain.addPlatform(400, 400, 'ground', 1, 1);
+        jMain.addPlatform(-150, 250, 'ground', 1, 1);
+        jMain.addPlatform(200, 100, 'ground', 1, 1);
 
-        //  Now let's create two ledges
-        ledge = platforms.create(400, 400, 'ground');
-        ledge.body.immovable = true;
+        // jMain.addPlatform(750, 0, 'ground', 1, 1);
+        jMain.addPlatform(768, 0, 'block', 1, 17);
+        jMain.addPlatform(0, 0, 'block', 1, 17);
 
-        ledge = platforms.create(-150, 250, 'ground');
-        ledge.body.immovable = true;
-
-        ledge = platforms.create(200, 100, 'ground');
-        ledge.body.immovable = true;
-
-        // ledge = platforms.create(750, 0, 'ground');
-        ledge = platforms.create(768, 0, 'block');
-        ledge.scale.setTo(1, 17);
-        ledge.body.immovable = true;
-
-        ledge = platforms.create(0, 0, 'block');
-        ledge.scale.setTo(1, 17);
-        ledge.body.immovable = true;
-
-        // The player and its settings
-        player = game.add.sprite(32, game.world.height - 150, 'dude');
-        player.anchor.setTo(0.5, 0.5);
+        // The player and its settings (origin defaults to the center)
+        player = this.physics.add.sprite(32, worldHeight - 150, 'dude');
         // player.angle = 180;
-
-        //  We need to enable physics on the player
-        game.physics.arcade.enable(player);
 
         //  Player physics properties. Give the little guy a slight bounce.
         // player.body.bounce.y = 0.2;
         player.body.gravity.y = GRAV;
         player.body.collideWorldBounds = true;
 
-        //  Our two animations, walking left and right.
-        // player.animations.add('left', [0, 1, 2, 1], 10, true);
-        // player.animations.add('right', [5, 6, 5, 8], 10, true);
-        player.animations.add('on', [0, 1, 2, 1], 10, true);
+        //  Our animation, walking.
+        if (!this.anims.exists('on')) {
+            this.anims.create({
+                key: 'on',
+                frames: this.anims.generateFrameNumbers('dude', { frames: [0, 1, 2, 1] }),
+                frameRate: 10,
+                repeat: -1
+            });
+        }
 
         //  Finally some stars to collect
-        stars = game.add.group();
+        stars = this.physics.add.group();
 
-        //  We will enable physics for any star that is created in this group
-        stars.enableBody = true;
-
-        //  Here we'll create 12 of them evenly spaced apart
+        //  Here we'll create 10 of them evenly spaced apart
         for (i=1; i<11; i++)
         {
             star = stars.create(i * 70, 0, 'star');
+            star.setOrigin(0, 0);
             star.body.gravity.y = 300;
             star.body.bounce.y = 0.7 + Math.random() * 0.2;
         }
 
         //  The score
-        scoreText = game.add.text(16, 16, 'score: 0', { fontSize: '32px', fill: '#000' });
+        scoreText = this.add.text(16, 16, 'score: 0', { fontSize: '32px', color: '#000' });
 
         //  Our controls.
-        // cursors = game.input.keyboard.createCursorKeys();
-        cursors = game.input.keyboard.addKeys({
-            'up': Phaser.Keyboard.W,
-            'down': Phaser.Keyboard.S,
-            'left': Phaser.Keyboard.A,
-            'right': Phaser.Keyboard.D,
-            'jump': Phaser.Keyboard.SPACEBAR});
-        
+        cursors = this.input.keyboard.addKeys({
+            'up': Phaser.Input.Keyboard.KeyCodes.W,
+            'down': Phaser.Input.Keyboard.KeyCodes.S,
+            'left': Phaser.Input.Keyboard.KeyCodes.A,
+            'right': Phaser.Input.Keyboard.KeyCodes.D,
+            'jump': Phaser.Input.Keyboard.KeyCodes.SPACE});
+
     },
     /**
-     * 
+     * Add a static platform positioned by its top-left corner, like Phaser 2 sprites.
+     */
+    addPlatform: function(x, y, key, scaleX, scaleY) {
+        var platform = platforms.create(x, y, key);
+        platform.setOrigin(0, 0);
+        platform.setScale(scaleX, scaleY);
+        platform.refreshBody();
+        return platform;
+    },
+    /**
+     *
      */
     update: function() {
+        var physics = jMain.scene.physics;
 
         //  Collide the player and the stars with the platforms
-        game.physics.arcade.collide(player, platforms);
-        game.physics.arcade.collide(stars, platforms);
+        physics.collide(player, platforms);
+        physics.collide(stars, platforms);
 
         //  Checks to see if the player overlaps with any of the stars, if he does call the collectStar function
-        game.physics.arcade.overlap(player, stars, jMain.collectStar, null, this);
+        physics.overlap(player, stars, jMain.collectStar, null, this);
 
         if (!cursors.jump.isDown && !newJump) {
             newJump = true;
@@ -167,27 +161,27 @@ jMain = {
     },
     gravityDown: function() {
         player.body.velocity.x = 0;
-        player.scale.y = 1;
+        player.setFlipY(false);
         if (cursors.left.isDown) {
             player.body.velocity.x = -250;
             // player.animations.play('left');
-            player.scale.x = 1;
-            player.animations.play('on');
+            player.setFlipX(false);
+            player.anims.play('on', true);
         }
         else if (cursors.right.isDown) {
             player.body.velocity.x = 250;
             // player.animations.play('right');
-            player.scale.x = -1;
-            player.animations.play('on');
+            player.setFlipX(true);
+            player.anims.play('on', true);
         }
         else if (cursors.down.isDown) {
             player.body.velocity.x = 0;
         }
         else {
             //  Stand still
-            player.animations.stop();
+            player.anims.stop();
             player.body.velocity.x = 0;
-            player.frame = 3;
+            player.setFrame(3);
         }
 
         // Allow the player to jump if they are touching the ground.
@@ -242,20 +236,20 @@ jMain = {
         player.body.velocity.y = 0;
         if (cursors.left.isDown) {
             player.body.velocity.y = 250;
-            player.animations.play('on');
+            player.anims.play('on', true);
         }
         else if (cursors.right.isDown) {
             player.body.velocity.y = -250;
-            player.animations.play('on');
+            player.anims.play('on', true);
         }
         else if (cursors.down.isDown) {
             player.body.velocity.y = 0;
         }
         else {
             //  Stand still
-            player.animations.stop();
+            player.anims.stop();
             player.body.velocity.y = 0;
-            player.frame = 3;
+            player.setFrame(3);
         }
 
         // Allow the player to jump if they are touching the ground.
@@ -302,25 +296,25 @@ jMain = {
     gravityUp: function() {
 
         player.body.velocity.x = 0;
-        player.scale.y = -1;
+        player.setFlipY(true);
         if (cursors.left.isDown) {
             player.body.velocity.x = 250;
-            player.scale.x = -1;
-            player.animations.play('on');
+            player.setFlipX(true);
+            player.anims.play('on', true);
         }
         else if (cursors.right.isDown) {
             player.body.velocity.x = -250;
-            player.scale.x = 1;
-            player.animations.play('on');
+            player.setFlipX(false);
+            player.anims.play('on', true);
         }
         else if (cursors.down.isDown) {
             player.body.velocity.x = 0;
         }
         else {
             //  Stand still
-            player.animations.stop();
+            player.anims.stop();
             player.body.velocity.x = 0;
-            player.frame = 3;
+            player.setFrame(3);
         }
 
         // Allow the player to jump if they are touching the ground.
@@ -368,20 +362,20 @@ jMain = {
         player.body.velocity.y = 0;
         if (cursors.left.isDown) {
             player.body.velocity.y = -250;
-            player.animations.play('on');
+            player.anims.play('on', true);
         }
         else if (cursors.right.isDown) {
             player.body.velocity.y = 250;
-            player.animations.play('on');
+            player.anims.play('on', true);
         }
         else if (cursors.down.isDown) {
             player.body.velocity.y = 0;
         }
         else {
             //  Stand still
-            player.animations.stop();
+            player.anims.stop();
             player.body.velocity.y = 0;
-            player.frame = 3;
+            player.setFrame(3);
         }
 
         // Allow the player to jump if they are touching the ground.
@@ -462,7 +456,7 @@ jMain = {
      */
     collectStar: function(player, star) {
         // Removes the star from the screen
-        star.kill();
+        star.disableBody(true, true);
         
         //  Add and update the score
         score += 10;
@@ -471,4 +465,20 @@ jMain = {
     }
 }
     
-var game = new Phaser.Game(800, 600, Phaser.AUTO, '', {preload: jMain.preload, create: jMain.create, update: jMain.update });
+var game = new Phaser.Game({
+    type: Phaser.AUTO,
+    width: 800,
+    height: 600,
+    parent: 'game-div',
+    physics: {
+        default: 'arcade',
+        arcade: {
+            gravity: { x: 0, y: 0 }
+        }
+    },
+    scene: {
+        preload: jMain.preload,
+        create: jMain.create,
+        update: jMain.update
+    }
+});
